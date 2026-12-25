@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useRef } from "react";
+import Image from "next/image";
 import {
   animate,
   motion,
@@ -74,7 +75,13 @@ const About = () => {
       </Reveal>
       <div className="about-sections">
         <Reveal className="about-left" from="left" delay={0.45} duration={1.1} once>
-          <img src="/profile.png" alt="Muhammad Ilyas" />
+          <Image
+            src="/profile.png"
+            alt="Muhammad Ilyas"
+            width={1024}
+            height={1536}
+            sizes="(max-width: 900px) 260px, 300px"
+          />
         </Reveal>
         <Reveal className="about-right" from="up" duration={0.55} once>
           <div className="about-para">

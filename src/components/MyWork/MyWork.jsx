@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -21,6 +22,8 @@ const MyWork = () => {
   const scrollTriggerRef = useRef(null);
   const hoverLockRef = useRef(false);
   const hoverTimeoutRef = useRef(null);
+  const pointerStateRef = useRef(new WeakMap());
+  const scrollTickRef = useRef(0);
   const featuredProjects = projectsData.filter((project) => featuredIds.includes(project.id));
   const otherProjects = projectsData.filter((project) => !featuredIds.includes(project.id));
   const allProjects = [...featuredProjects, ...otherProjects];
@@ -71,32 +74,76 @@ const MyWork = () => {
     centerHoveredProject(event);
   };
 
+  const cacheCardMetrics = (card) => {
+    const state = {
+      bounds: card.getBoundingClientRect(),
+      scrollTick: scrollTickRef.current,
+      glowEl: card.querySelector(".featured-card-glow"),
+      mediaEl: card.querySelector(".featured-card-media"),
+      rafId: null,
+      clientX: 0,
+      clientY: 0,
+    };
+    pointerStateRef.current.set(card, state);
+    return state;
+  };
+
+  const handleCardPointerEnter = (event) => {
+    if (event.pointerType === "mouse") {
+      cacheCardMetrics(event.currentTarget);
+    }
+    centerHoveredProject(event);
+  };
+
   const updateProjectPointer = (event) => {
     if (event.pointerType !== "mouse") return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty(
-      "--pointer-x",
-      `${((event.clientX - bounds.left) / bounds.width) * 100}%`,
-    );
-    event.currentTarget.style.setProperty(
-      "--pointer-y",
-      `${((event.clientY - bounds.top) / bounds.height) * 100}%`,
-    );
-    event.currentTarget.style.setProperty(
-      "--image-x",
-      `${((event.clientX - bounds.left) / bounds.width - 0.5) * -10}px`,
-    );
-    event.currentTarget.style.setProperty(
-      "--image-y",
-      `${((event.clientY - bounds.top) / bounds.height - 0.5) * -10}px`,
-    );
+    const card = event.currentTarget;
+    let state = pointerStateRef.current.get(card);
+    if (!state) {
+      state = cacheCardMetrics(card);
+    }
+    state.clientX = event.clientX;
+    state.clientY = event.clientY;
+
+    if (state.rafId !== null) return;
+    state.rafId = requestAnimationFrame(() => {
+      state.rafId = null;
+      if (state.scrollTick !== scrollTickRef.current) {
+        state.bounds = card.getBoundingClientRect();
+        state.scrollTick = scrollTickRef.current;
+      }
+      const bounds = state.bounds;
+      if (!bounds.width || !bounds.height) return;
+      const localX = state.clientX - bounds.left;
+      const localY = state.clientY - bounds.top;
+
+      if (state.glowEl) {
+        state.glowEl.style.transform = `translate3d(${localX}px, ${localY}px, 0)`;
+      }
+      if (state.mediaEl) {
+        state.mediaEl.style.setProperty("--image-x", `${(localX / bounds.width - 0.5) * -10}px`);
+        state.mediaEl.style.setProperty("--image-y", `${(localY / bounds.height - 0.5) * -10}px`);
+      }
+    });
   };
 
   const resetProjectPointer = (event) => {
-    event.currentTarget.style.setProperty("--pointer-x", "50%");
-    event.currentTarget.style.setProperty("--pointer-y", "50%");
-    event.currentTarget.style.setProperty("--image-x", "0px");
-    event.currentTarget.style.setProperty("--image-y", "0px");
+    const card = event.currentTarget;
+    const state = pointerStateRef.current.get(card);
+    if (state?.rafId !== null && state?.rafId !== undefined) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+    const glowEl = state?.glowEl || card.querySelector(".featured-card-glow");
+    const mediaEl = state?.mediaEl || card.querySelector(".featured-card-media");
+    if (glowEl) {
+      glowEl.style.transform = "";
+    }
+    if (mediaEl) {
+      mediaEl.style.setProperty("--image-x", "0px");
+      mediaEl.style.setProperty("--image-y", "0px");
+    }
+    pointerStateRef.current.delete(card);
   };
 
   useEffect(() => {
@@ -120,6 +167,7 @@ const MyWork = () => {
       const railTween = gsap.to(track, {
         x: () => -getDistance(),
         ease: "none",
+        force3D: true,
         scrollTrigger: {
           trigger: stage,
           start: "center center",
@@ -133,19 +181,7 @@ const MyWork = () => {
       });
       scrollTriggerRef.current = railTween.scrollTrigger;
 
-      const handleProjectWheel = (event) => {
-        if (event.deltaY === 0) return;
-
-        event.preventDefault();
-        const multiplier =
-          event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
-        window.scrollBy({ top: event.deltaY * multiplier, behavior: "instant" });
-      };
-
-      stage.addEventListener("wheel", handleProjectWheel, { passive: false });
-
       return () => {
-        stage.removeEventListener("wheel", handleProjectWheel);
         railTween.scrollTrigger?.kill();
         scrollTriggerRef.current = null;
         gsap.set(track, { clearProps: "transform" });
@@ -153,7 +189,15 @@ const MyWork = () => {
       };
     });
 
+    const handleInvalidateBounds = () => {
+      scrollTickRef.current += 1;
+    };
+    window.addEventListener("scroll", handleInvalidateBounds, { passive: true });
+    window.addEventListener("resize", handleInvalidateBounds, { passive: true });
+
     return () => {
+      window.removeEventListener("scroll", handleInvalidateBounds);
+      window.removeEventListener("resize", handleInvalidateBounds);
       media.revert();
       window.clearTimeout(hoverTimeoutRef.current);
     };
@@ -187,15 +231,23 @@ const MyWork = () => {
                 role="listitem"
                 data-cursor="project"
                 data-cursor-label="EXPLORE"
-                onMouseEnter={centerHoveredProject}
+                onPointerEnter={handleCardPointerEnter}
                 onFocus={(event) => focusProject(event, index)}
                 onPointerMove={updateProjectPointer}
                 onPointerLeave={resetProjectPointer}
               >
                 <span className="featured-hanger" aria-hidden="true" />
+                <div className="featured-card-glow-layer" aria-hidden="true">
+                  <div className="featured-card-glow" />
+                </div>
                 <div className="featured-card-media">
                   <Reveal className="featured-media-reveal" delay={0.45} duration={1.15} amount={0.15}>
-                    <img src={work.img} alt={`${work.name} project preview`} />
+                    <Image
+                      src={work.img}
+                      alt={`${work.name} project preview`}
+                      fill
+                      sizes="(max-width: 600px) 90vw, 340px"
+                    />
                   </Reveal>
                   <span className="featured-count">
                     {String(index + 1).padStart(2, "0")} / {String(allProjects.length).padStart(2, "0")}

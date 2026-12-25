@@ -54,6 +54,7 @@ const ProjectDetail = ({ onBack, project }) => {
                             muted
                             loop
                             playsInline
+                            preload="metadata"
                             poster={project.img}
                             className="detail-video"
                         >

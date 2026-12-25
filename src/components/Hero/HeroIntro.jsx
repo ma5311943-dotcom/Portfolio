@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDown } from "lucide-react";
 import "./HeroIntro.css";
@@ -226,9 +227,12 @@ const HeroIntro = ({ onBack }) => {
         )}
         <div className={`intro-avatar-art${isSpeaking ? " intro-avatar-art--speaking" : ""}`}>
           <div className="intro-photo-container">
-            <img
+            <Image
               src="/profile.png"
               alt="Muhammad Ilyas talking avatar"
+              width={280}
+              height={322}
+              sizes="(max-width: 480px) 235px, (max-width: 768px) 275px, 280px"
               className="intro-photo-image"
             />
             {/* Visualizer audio waves overlay around the photo */}

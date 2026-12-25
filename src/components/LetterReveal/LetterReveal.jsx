@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { useRef } from "react";
+import { useInView, useReducedMotion } from "framer-motion";
 
 const LetterReveal = ({
   text,
@@ -14,96 +15,67 @@ const LetterReveal = ({
   preserveWords = false,
   ...props
 }) => {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once, amount });
   const shouldReduceMotion = useReducedMotion();
-  const MotionElement = motion[Element] || motion.span;
+  const isRevealed = Boolean(shouldReduceMotion || isInView);
 
-  const containerVariants = {
-    hidden: {},
-    visible: {
-      transition: {
-        delayChildren: shouldReduceMotion ? 0 : delay,
-        staggerChildren: shouldReduceMotion || preserveWords ? 0 : stagger,
-      },
-    },
-  };
-  const characterVariants = {
-    hidden: { opacity: 0, y: "0.55em", rotateX: -55, filter: "blur(4px)" },
-    visible: {
-      opacity: 1,
-      y: 0,
-      rotateX: 0,
-      filter: "blur(0px)",
-      transition: {
-        duration: shouldReduceMotion ? 0 : duration,
-        ease: [0.22, 1, 0.36, 1],
-      },
-    },
-  };
-  const wordVariants = {
-    hidden: {},
-    visible: (characterOffset) => ({
-      transition: {
-        delayChildren: shouldReduceMotion ? 0 : characterOffset * stagger,
-        staggerChildren: shouldReduceMotion ? 0 : stagger,
-      },
-    }),
-  };
   let characterOffset = 0;
   const content = preserveWords
     ? text.split(/(\s+)/).map((word, wordIndex) => {
         if (/^\s+$/.test(word)) return word;
 
-        const startOffset = characterOffset;
         const charactersInWord = Array.from(word);
-        characterOffset += charactersInWord.length;
 
         return (
-          <motion.span
-            key={`word-${wordIndex}`}
-            className="letter-reveal-word"
-            variants={wordVariants}
-            custom={startOffset}
-          >
-            {charactersInWord.map((character, characterIndex) => (
-              <motion.span
-                key={`${wordIndex}-${characterIndex}`}
-                aria-hidden="true"
-                className="letter-reveal-character"
-                variants={characterVariants}
-              >
-                {character}
-              </motion.span>
-            ))}
-          </motion.span>
+          <span key={`word-${wordIndex}`} className="letter-reveal-word">
+            {charactersInWord.map((character, characterIndex) => {
+              const charDelay = delay + characterOffset * stagger;
+              characterOffset += 1;
+              return (
+                <span
+                  key={`${wordIndex}-${characterIndex}`}
+                  aria-hidden="true"
+                  className="letter-reveal-character"
+                  style={{
+                    animationDelay: `${charDelay}s`,
+                    animationDuration: `${duration}s`,
+                  }}
+                >
+                  {character}
+                </span>
+              );
+            })}
+          </span>
         );
       })
-    : Array.from(text).map((character, index) =>
-        character === " " ? (
-          " "
-        ) : (
-          <motion.span
+    : Array.from(text).map((character, index) => {
+        if (character === " ") return " ";
+        const charDelay = delay + index * stagger;
+        return (
+          <span
             key={`${character}-${index}`}
             aria-hidden="true"
             className="letter-reveal-character"
-            variants={characterVariants}
+            style={{
+              animationDelay: `${charDelay}s`,
+              animationDuration: `${duration}s`,
+            }}
           >
             {character}
-          </motion.span>
-        ),
-      );
+          </span>
+        );
+      });
 
   return (
-    <MotionElement
-      className={`letter-reveal ${className}`.trim()}
+    <Element
+      ref={ref}
+      className={`letter-reveal${isRevealed ? " is-revealed" : ""}${className ? ` ${className}` : ""}`}
       aria-label={text}
-      initial={shouldReduceMotion ? false : "hidden"}
-      whileInView={shouldReduceMotion ? undefined : "visible"}
-      variants={containerVariants}
-      viewport={{ once, amount }}
       {...props}
     >
       {content}
-    </MotionElement>
+    </Element>
   );
 };
 

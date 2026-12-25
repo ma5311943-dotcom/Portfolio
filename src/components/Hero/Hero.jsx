@@ -22,18 +22,13 @@ const roles = [
   "DevOps Engineer",
 ];
 
-const Hero = () => {
-  const { isLoaded } = useAppLoader();
-  const heroRef = useRef(null);
-  const isInView = useInView(heroRef, { amount: 0.25, once: false });
-  const [isIntroOpen, setIsIntroOpen] = useState(false);
+const HeroRoleTyper = ({ isPaused, shouldReduceMotion }) => {
   const [roleIndex, setRoleIndex] = useState(0);
   const [roleText, setRoleText] = useState(roles[0]);
   const [isDeleting, setIsDeleting] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (isIntroOpen) return undefined;
+    if (isPaused) return undefined;
 
     let timeoutId;
 
@@ -64,7 +59,24 @@ const Hero = () => {
     }
 
     return () => window.clearTimeout(timeoutId);
-  }, [isDeleting, isIntroOpen, roleIndex, roleText, shouldReduceMotion]);
+  }, [isDeleting, isPaused, roleIndex, roleText, shouldReduceMotion]);
+
+  return (
+    <h2 className="hero-role" aria-label={`I'm a ${roles[roleIndex]}`}>
+      <span className="hero-role-prefix" aria-hidden="true">I'm a</span>
+      <span className="hero-role-text" aria-hidden="true">
+        {roleText}
+      </span>
+    </h2>
+  );
+};
+
+const Hero = () => {
+  const { isLoaded } = useAppLoader();
+  const heroRef = useRef(null);
+  const isInView = useInView(heroRef, { amount: 0.25, once: false });
+  const [isIntroOpen, setIsIntroOpen] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   const openIntro = () => {
     setIsIntroOpen(true);
@@ -140,12 +152,7 @@ const Hero = () => {
                 <ScrambleText text="Muhammad Ilyas" className="highlight-name scramble-name" triggerOnMount={true} />
               </Reveal>
 
-              <h2 className="hero-role" aria-label={`I'm a ${roles[roleIndex]}`}>
-                <span className="hero-role-prefix" aria-hidden="true">I'm a</span>
-                <span className="hero-role-text" aria-hidden="true">
-                  {roleText}
-                </span>
-              </h2>
+              <HeroRoleTyper isPaused={isIntroOpen} shouldReduceMotion={shouldReduceMotion} />
 
               <Reveal as="p" delay={0.25}>
                 A passionate developer from Pakistan specializing in scalable full-stack applications with{" "}

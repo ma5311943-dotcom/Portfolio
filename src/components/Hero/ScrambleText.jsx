@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&";
 
 const ScrambleText = ({ text, className, triggerOnMount = true }) => {
-  const [displayed, setDisplayed] = useState(text);
+  const spanRef = useRef(null);
 
   useEffect(() => {
-    if (!triggerOnMount) return;
+    const el = spanRef.current;
+    if (!triggerOnMount || !el) return undefined;
 
     let frameId;
     let startTime = null;
@@ -20,38 +21,34 @@ const ScrambleText = ({ text, className, triggerOnMount = true }) => {
         const elapsed = timestamp - startTime;
 
         if (elapsed < scrambleDuration) {
-          // Pure scramble phase
-          const scrambled = text
-            .split("")
-            .map((ch) =>
-              ch === " "
-                ? " "
-                : CHARS[Math.floor(Math.random() * CHARS.length)]
-            )
-            .join("");
-          setDisplayed(scrambled);
+          let scrambled = "";
+          for (let i = 0; i < text.length; i += 1) {
+            const ch = text[i];
+            scrambled += ch === " " ? " " : CHARS[Math.floor(Math.random() * CHARS.length)];
+          }
+          el.textContent = scrambled;
           frameId = requestAnimationFrame(animate);
         } else {
-          // Progressive reveal phase
           const revealElapsed = elapsed - scrambleDuration;
           const revealProgress = Math.min(revealElapsed / revealDuration, 1);
           const revealCount = Math.floor(revealProgress * text.length);
 
-          const result = text
-            .split("")
-            .map((ch, i) => {
-              if (i < revealCount) return ch;
-              if (ch === " ") return " ";
-              return CHARS[Math.floor(Math.random() * CHARS.length)];
-            })
-            .join("");
+          let result = "";
+          for (let i = 0; i < text.length; i += 1) {
+            const ch = text[i];
+            if (i < revealCount || ch === " ") {
+              result += ch;
+            } else {
+              result += CHARS[Math.floor(Math.random() * CHARS.length)];
+            }
+          }
 
-          setDisplayed(result);
+          el.textContent = result;
 
           if (revealProgress < 1) {
             frameId = requestAnimationFrame(animate);
           } else {
-            setDisplayed(text);
+            el.textContent = text;
           }
         }
       };
@@ -62,10 +59,15 @@ const ScrambleText = ({ text, className, triggerOnMount = true }) => {
     return () => {
       clearTimeout(mountTimeout);
       if (frameId) cancelAnimationFrame(frameId);
+      el.textContent = text;
     };
   }, [text, triggerOnMount]);
 
-  return <span className={className}>{displayed}</span>;
+  return (
+    <span ref={spanRef} className={className}>
+      {text}
+    </span>
+  );
 };
 
 export default ScrambleText;

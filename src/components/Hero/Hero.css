@@ -41,13 +41,18 @@
 .hero-glow {
     position: absolute;
     z-index: -1;
-    top: 12%;
+    top: 10%;
     left: 50%;
-    width: min(70vw, 680px);
+    width: min(78vw, 760px);
     aspect-ratio: 1;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(185, 35, 225, 0.14), rgba(218, 124, 37, 0.06) 42%, transparent 70%);
-    filter: blur(18px);
+    background: radial-gradient(
+        circle,
+        rgba(185, 35, 225, 0.13) 0%,
+        rgba(218, 124, 37, 0.055) 38%,
+        rgba(185, 35, 225, 0.02) 56%,
+        transparent 74%
+    );
     pointer-events: none;
 }
 
@@ -277,7 +282,7 @@
 .hero-socials a {
     color: white;
     font-size: 2rem;
-    transition: all 0.3s ease;
+    transition: color 0.3s ease, transform 0.3s ease, filter 0.3s ease;
     display: flex;
     align-items: center;
     justify-content: center;

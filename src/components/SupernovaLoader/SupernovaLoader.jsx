@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import "./SupernovaLoader.css";
 
@@ -13,13 +13,27 @@ const TECH_PILLARS = [
   { role: "MUHAMMAD ILYAS", tag: "Welcome to the Portfolio" },
 ];
 
+const TOTAL_PROGRESS_DURATION = 5500;
+
 const SupernovaLoader = ({ onComplete }) => {
   const [index, setIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
   const [isDone, setIsDone] = useState(false);
+  const progressFillRef = useRef(null);
+  const progressTextRef = useRef(null);
+  const onCompleteRef = useRef(onComplete);
 
   useEffect(() => {
-    // 1. Cycle through your developer specializations (stays for 1.1s each - sweet spot)
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  useEffect(() => {
+    let rafId = null;
+    let doneTimeout = null;
+    let completeTimeout = null;
+    let lastShownPercent = -1;
+    const startTime = performance.now();
+
+    // 1. Cycle through developer specializations (stays for 1.1s each)
     const textInterval = setInterval(() => {
       setIndex((prev) => {
         if (prev < TECH_PILLARS.length - 1) {
@@ -30,28 +44,42 @@ const SupernovaLoader = ({ onComplete }) => {
       });
     }, 1100);
 
-    // 2. Smooth progress count from 0 -> 100% synced across ~5.5s
-    const progressInterval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(progressInterval);
-          setTimeout(() => {
-            setIsDone(true);
-            setTimeout(() => {
-              onComplete?.();
-            }, 850); // Staggered shutter exit
-          }, 400);
-          return 100;
+    // 2. Smooth 0 -> 100% progress via GPU scaleX + direct text update (zero React re-renders)
+    const tick = (now) => {
+      const ratio = Math.min((now - startTime) / TOTAL_PROGRESS_DURATION, 1);
+      if (progressFillRef.current) {
+        progressFillRef.current.style.transform = `scaleX(${ratio})`;
+      }
+
+      const percent = Math.min(100, Math.floor(ratio * 100));
+      if (percent !== lastShownPercent) {
+        lastShownPercent = percent;
+        if (progressTextRef.current) {
+          progressTextRef.current.textContent = percent < 10 ? `0${percent}` : `${percent}`;
         }
-        return prev + 1;
-      });
-    }, 55);
+      }
+
+      if (ratio < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        doneTimeout = setTimeout(() => {
+          setIsDone(true);
+          completeTimeout = setTimeout(() => {
+            onCompleteRef.current?.();
+          }, 850); // Staggered shutter exit
+        }, 400);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
 
     return () => {
       clearInterval(textInterval);
-      clearInterval(progressInterval);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (doneTimeout !== null) clearTimeout(doneTimeout);
+      if (completeTimeout !== null) clearTimeout(completeTimeout);
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <div className="agency-loader-root">
@@ -112,12 +140,12 @@ const SupernovaLoader = ({ onComplete }) => {
             <div className="agency-loader-bottom">
               <div className="agency-progress-track">
                 <div
+                  ref={progressFillRef}
                   className="agency-progress-fill"
-                  style={{ width: `${progress}%` }}
                 />
               </div>
               <div className="agency-progress-counter">
-                <span>{progress < 10 ? `0${progress}` : progress}</span>
+                <span ref={progressTextRef}>00</span>
                 <span className="agency-percent-symbol">%</span>
               </div>
             </div>

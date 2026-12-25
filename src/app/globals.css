@@ -13,17 +13,39 @@
 
 .letter-reveal {
   perspective: 900px;
-  transform-style: preserve-3d;
+  contain: layout style;
 }
 
 .letter-reveal-word {
   display: inline-block;
   white-space: nowrap;
+  transform-style: preserve-3d;
 }
 
 .letter-reveal-character {
   display: inline-block;
   transform-origin: 50% 100%;
+  opacity: 0;
+  transform: translate3d(0, 0.55em, 0) rotateX(-55deg);
+}
+
+.letter-reveal.is-revealed .letter-reveal-character {
+  animation-name: letter-reveal-in;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes letter-reveal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.55em, 0) rotateX(-55deg);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateX(0deg);
+    filter: none;
+  }
 }
 
 html {
@@ -84,18 +106,29 @@ body.custom-cursor-enabled [contenteditable="true"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(218, 124, 37, 0.8);
-  background: rgba(0, 0, 0, 0.04);
-  box-shadow: 0 0 25px rgba(218, 124, 37, 0.12);
-  backdrop-filter: blur(2px);
+  width: 72px;
+  height: 72px;
 }
 
-.cursor-follower.is-active {
+.cursor-follower-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(218, 124, 37, 0.8);
+  background: rgba(0, 0, 0, 0.04);
+  box-shadow: 0 0 25px rgba(218, 124, 37, 0.12);
+  will-change: transform;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.cursor-follower.is-active .cursor-follower-ring {
   border-color: rgba(218, 124, 37, 0.95);
   background: rgba(218, 124, 37, 0.08);
 }
 
-.cursor-follower span {
+.cursor-follower-label {
+  position: relative;
+  z-index: 1;
   color: #fff;
   font-size: 0.52rem;
   font-weight: 700;
@@ -104,7 +137,7 @@ body.custom-cursor-enabled [contenteditable="true"] {
   transition: opacity 0.2s ease;
 }
 
-.cursor-follower.is-active span {
+.cursor-follower.is-active .cursor-follower-label {
   opacity: 1;
 }
 
@@ -136,7 +169,12 @@ body.custom-cursor-enabled [contenteditable="true"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .letter-reveal-character {
+  .letter-reveal-character,
+  .letter-reveal.is-revealed .letter-reveal-character {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
     will-change: auto;
   }
 
